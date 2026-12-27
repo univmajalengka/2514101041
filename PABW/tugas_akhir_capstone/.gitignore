@@ -1,0 +1,4 @@
+# Kredensial produksi hosting (jangan di-commit ke GitHub publik)
+config/db_hosting.php
+.DS_Store
+Thumbs.db
