@@ -749,13 +749,14 @@ require __DIR__ . '/includes/header.php';
         </div>
 
         <div id="bookingFormContainer">
-            <form action="api/booking.php" method="post" id="bookingForm" class="modern-form">
+            <form action="api/booking.php" method="post" id="bookingForm" class="modern-form" novalidate>
                 <input type="hidden" name="csrf_token" value="<?= e($csrf) ?>">
 
                 <div class="form-grid-2">
                     <div class="form-group form-span-2">
                         <label for="bookPaket">Pilih Paket Wisata</label>
                         <select id="bookPaket" name="paket_id" required>
+                            <option value="" data-harga="0" data-satuan="">-- Pilih paket wisata --</option>
                             <?php foreach ($paketList as $p): ?>
                                 <option
                                     value="<?= (int) $p['id'] ?>"
@@ -766,26 +767,31 @@ require __DIR__ . '/includes/header.php';
                                 </option>
                             <?php endforeach; ?>
                         </select>
+                        <small class="field-error" data-error-for="bookPaket"></small>
                     </div>
 
                     <div class="form-group">
                         <label for="bookNama">Nama Pemesan</label>
                         <input type="text" id="bookNama" name="nama_pemesan" required minlength="3" placeholder="Nama lengkap sesuai KTP">
+                        <small class="field-error" data-error-for="bookNama"></small>
                     </div>
 
                     <div class="form-group">
                         <label for="bookHp">No. WhatsApp / HP</label>
                         <input type="tel" id="bookHp" name="no_hp" required placeholder="0812xxxxxxxx">
+                        <small class="field-error" data-error-for="bookHp"></small>
                     </div>
 
                     <div class="form-group">
                         <label for="bookEmail">Alamat Email</label>
                         <input type="email" id="bookEmail" name="email" required placeholder="nama@email.com">
+                        <small class="field-error" data-error-for="bookEmail"></small>
                     </div>
 
                     <div class="form-group">
                         <label for="bookTanggal">Tanggal Kunjungan</label>
                         <input type="date" id="bookTanggal" name="tanggal_kunjungan" required min="<?= date('Y-m-d') ?>" value="<?= date('Y-m-d', strtotime('+1 day')) ?>">
+                        <small class="field-error" data-error-for="bookTanggal"></small>
                     </div>
 
                     <div class="form-group">

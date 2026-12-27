@@ -234,10 +234,63 @@ document.addEventListener('DOMContentLoaded', () => {
     bookJumlahInput?.addEventListener('input', updateBookingTotal);
     updateBookingTotal();
 
-    // Kirim reservasi via Fetch API ke api/booking.php
+    // Kirim reservasi via Fetch API ke api/booking.php + Validasi inline
+    const clearBookingFieldErrors = () => {
+        bookingForm?.querySelectorAll('.field-error').forEach((el) => {
+            el.textContent = '';
+        });
+        bookingForm?.querySelectorAll('.is-invalid').forEach((el) => {
+            el.classList.remove('is-invalid');
+        });
+    };
+
+    const setFieldError = (id, msg) => {
+        const input = document.getElementById(id);
+        const err = bookingForm?.querySelector(`[data-error-for="${id}"]`);
+        if (input) input.classList.add('is-invalid');
+        if (err) err.textContent = msg;
+    };
+
     bookingForm?.addEventListener('submit', async (e) => {
         e.preventDefault();
+        clearBookingFieldErrors();
         if (bookingErrorMsg) bookingErrorMsg.hidden = true;
+
+        const paketVal = (bookPaketSelect?.value || '').trim();
+        const namaVal = (document.getElementById('bookNama')?.value || '').trim();
+        const hpVal = (document.getElementById('bookHp')?.value || '').replace(/\D/g, '');
+        const emailVal = (document.getElementById('bookEmail')?.value || '').trim();
+        const tglVal = (document.getElementById('bookTanggal')?.value || '').trim();
+
+        let hasErr = false;
+        if (!paketVal) {
+            setFieldError('bookPaket', 'Pilih salah satu paket wisata yang tersedia.');
+            hasErr = true;
+        }
+        if (namaVal.length < 3) {
+            setFieldError('bookNama', 'Masukkan nama lengkap minimal 3 karakter.');
+            hasErr = true;
+        }
+        if (hpVal.length < 9) {
+            setFieldError('bookHp', 'Masukkan nomor WhatsApp/HP valid (minimal 9 digit).');
+            hasErr = true;
+        }
+        if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(emailVal)) {
+            setFieldError('bookEmail', 'Masukkan alamat email yang valid (contoh: nama@email.com).');
+            hasErr = true;
+        }
+        if (!tglVal) {
+            setFieldError('bookTanggal', 'Pilih tanggal rencana kunjungan.');
+            hasErr = true;
+        }
+
+        if (hasErr) {
+            if (bookingErrorMsg) {
+                bookingErrorMsg.textContent = 'Mohon lengkapi seluruh kolom wajib yang ditandai merah di atas.';
+                bookingErrorMsg.hidden = false;
+            }
+            return;
+        }
 
         const originalText = bookingSubmitBtn?.textContent || 'Konfirmasi Reservasi';
         if (bookingSubmitBtn) {
@@ -318,4 +371,45 @@ document.addEventListener('DOMContentLoaded', () => {
             }
         });
     });
+
+    // =========================================================================
+    // 7. POP-UP KONFIRMASI PENGHAPUSAN ADMIN (<dialog>)
+    // =========================================================================
+    const confirmDialog = document.getElementById('confirmDeleteDialog');
+    const confirmMsgEl = document.getElementById('confirmDeleteMessage');
+    const confirmCancelBtn = document.getElementById('confirmDeleteCancel');
+    const confirmOkBtn = document.getElementById('confirmDeleteOk');
+    let pendingDeleteForm = null;
+
+    if (confirmDialog) {
+        document.querySelectorAll('form[data-confirm-delete]').forEach((form) => {
+            form.addEventListener('submit', (e) => {
+                if (form.dataset.confirmed === '1') return;
+                e.preventDefault();
+                pendingDeleteForm = form;
+                if (confirmMsgEl) {
+                    confirmMsgEl.textContent = form.dataset.confirmDelete;
+                }
+                if (typeof confirmDialog.showModal === 'function') {
+                    confirmDialog.showModal();
+                } else if (window.confirm(form.dataset.confirmDelete)) {
+                    form.dataset.confirmed = '1';
+                    form.submit();
+                }
+            });
+        });
+
+        confirmCancelBtn?.addEventListener('click', () => {
+            pendingDeleteForm = null;
+            confirmDialog.close();
+        });
+
+        confirmOkBtn?.addEventListener('click', () => {
+            if (pendingDeleteForm) {
+                pendingDeleteForm.dataset.confirmed = '1';
+                pendingDeleteForm.submit();
+            }
+            confirmDialog.close();
+        });
+    }
 });

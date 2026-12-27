@@ -2632,6 +2632,78 @@ h1 span {
     }
 }
 
+.btn-danger-solid {
+    background: #dc2626;
+    color: #ffffff;
+    border-color: #dc2626;
+}
+
+.btn-danger-solid:hover {
+    background: #b91c1c;
+    border-color: #b91c1c;
+}
+
+.field-error {
+    display: block;
+    font-size: 12px;
+    font-weight: 600;
+    color: #dc2626;
+    min-height: 0;
+}
+
+.form-group .is-invalid {
+    border-color: #dc2626 !important;
+    background: #fef2f2 !important;
+}
+
+:root[data-theme="dark"] .field-error {
+    color: #fca5a5;
+}
+
+:root[data-theme="dark"] .form-group .is-invalid {
+    border-color: #f87171 !important;
+    background: rgba(239, 68, 68, 0.14) !important;
+}
+
+.edit-code-note {
+    font-size: 13px;
+    color: var(--ocean);
+    margin: -10px 0 14px;
+}
+
+.action-col {
+    display: flex;
+    flex-direction: column;
+    gap: 6px;
+    align-items: stretch;
+}
+
+.action-col .btn-mini,
+.action-col form button {
+    width: 100%;
+    text-align: center;
+}
+
+.mt-6 {
+    margin-top: 6px;
+}
+
+.confirm-dialog {
+    width: min(440px, 92vw);
+}
+
+.confirm-shell h3 {
+    font-size: 19px;
+    margin-bottom: 10px;
+}
+
+.confirm-msg {
+    font-size: 14px;
+    color: var(--muted);
+    margin-bottom: 22px;
+    line-height: 1.6;
+}
+
 @media print {
     .site-header,
     .site-footer,
@@ -3022,6 +3094,78 @@ dialog.modern-dialog:focus-visible {
     :root[data-theme="dark"] .main-nav .nav-link {
         color: #eaf6fb;
     }
+}
+
+.btn-danger-solid {
+    background: #dc2626;
+    color: #ffffff;
+    border-color: #dc2626;
+}
+
+.btn-danger-solid:hover {
+    background: #b91c1c;
+    border-color: #b91c1c;
+}
+
+.field-error {
+    display: block;
+    font-size: 12px;
+    font-weight: 600;
+    color: #dc2626;
+    min-height: 0;
+}
+
+.form-group .is-invalid {
+    border-color: #dc2626 !important;
+    background: #fef2f2 !important;
+}
+
+:root[data-theme="dark"] .field-error {
+    color: #fca5a5;
+}
+
+:root[data-theme="dark"] .form-group .is-invalid {
+    border-color: #f87171 !important;
+    background: rgba(239, 68, 68, 0.14) !important;
+}
+
+.edit-code-note {
+    font-size: 13px;
+    color: var(--ocean);
+    margin: -10px 0 14px;
+}
+
+.action-col {
+    display: flex;
+    flex-direction: column;
+    gap: 6px;
+    align-items: stretch;
+}
+
+.action-col .btn-mini,
+.action-col form button {
+    width: 100%;
+    text-align: center;
+}
+
+.mt-6 {
+    margin-top: 6px;
+}
+
+.confirm-dialog {
+    width: min(440px, 92vw);
+}
+
+.confirm-shell h3 {
+    font-size: 19px;
+    margin-bottom: 10px;
+}
+
+.confirm-msg {
+    font-size: 14px;
+    color: var(--muted);
+    margin-bottom: 22px;
+    line-height: 1.6;
 }
 
 @media print {

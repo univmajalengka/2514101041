@@ -179,6 +179,89 @@ if ($isLoggedIn && $_SERVER['REQUEST_METHOD'] === 'POST' && $dbConnected) {
             }
         }
 
+        // Tambah / Edit Pemesanan (CRUD Reservasi Admin)
+        if ($action === 'save_booking') {
+            $id        = (int) ($_POST['id'] ?? 0);
+            $paketId   = (int) ($_POST['paket_id'] ?? 0);
+            $nama      = trim((string) ($_POST['nama_pemesan'] ?? ''));
+            $email     = trim((string) ($_POST['email'] ?? ''));
+            $noHp      = trim((string) ($_POST['no_hp'] ?? ''));
+            $tanggal   = trim((string) ($_POST['tanggal_kunjungan'] ?? ''));
+            $jumlah    = max(1, min(50, (int) ($_POST['jumlah_unit'] ?? 1)));
+            $metode    = (string) ($_POST['metode_bayar'] ?? 'bayar_di_lokasi');
+            $status    = (string) ($_POST['status'] ?? 'pending');
+            $catatan   = trim((string) ($_POST['catatan'] ?? ''));
+
+            if ($paketId <= 0 || mb_strlen($nama) < 2 || $tanggal === '') {
+                throw new InvalidArgumentException('Paket wisata, nama pemesan, dan tanggal kunjungan wajib diisi.');
+            }
+            if (!in_array($metode, ['bayar_di_lokasi', 'transfer_bank', 'qris'], true)) {
+                $metode = 'bayar_di_lokasi';
+            }
+            if (!in_array($status, ['pending', 'dikonfirmasi', 'selesai', 'dibatalkan'], true)) {
+                $status = 'pending';
+            }
+
+            $stmtPk = $pdo->prepare('SELECT harga FROM paket_wisata WHERE id = :pid LIMIT 1');
+            $stmtPk->execute([':pid' => $paketId]);
+            $pkRow = $stmtPk->fetch();
+            if (!$pkRow) {
+                throw new InvalidArgumentException('Paket wisata tidak ditemukan.');
+            }
+
+            $hargaSatuan = (int) $pkRow['harga'];
+            $totalHarga  = $hargaSatuan * $jumlah;
+
+            if ($id > 0) {
+                $stmtUpd = $pdo->prepare(
+                    'UPDATE pemesanan
+                     SET paket_id = :pid, nama_pemesan = :nama, email = :email, no_hp = :hp,
+                         tanggal_kunjungan = :tgl, jumlah_unit = :jml, harga_satuan = :hs,
+                         total_harga = :tot, metode_bayar = :metode, catatan = :cat, status = :st
+                     WHERE id = :id'
+                );
+                $stmtUpd->execute([
+                    ':pid'    => $paketId,
+                    ':nama'   => $nama,
+                    ':email'  => $email !== '' ? $email : 'tamu@talaganila.local',
+                    ':hp'     => $noHp,
+                    ':tgl'    => $tanggal,
+                    ':jml'    => $jumlah,
+                    ':hs'     => $hargaSatuan,
+                    ':tot'    => $totalHarga,
+                    ':metode' => $metode,
+                    ':cat'    => $catatan !== '' ? $catatan : null,
+                    ':st'     => $status,
+                    ':id'     => $id,
+                ]);
+                setFlash('success', 'Data reservasi atas nama "' . $nama . '" berhasil diperbarui.');
+            } else {
+                $kode = generateBookingCode();
+                $stmtIns = $pdo->prepare(
+                    'INSERT INTO pemesanan
+                        (kode_booking, paket_id, nama_pemesan, email, no_hp, tanggal_kunjungan,
+                         jumlah_unit, harga_satuan, total_harga, metode_bayar, catatan, status)
+                     VALUES
+                        (:kode, :pid, :nama, :email, :hp, :tgl, :jml, :hs, :tot, :metode, :cat, :st)'
+                );
+                $stmtIns->execute([
+                    ':kode'   => $kode,
+                    ':pid'    => $paketId,
+                    ':nama'   => $nama,
+                    ':email'  => $email !== '' ? $email : 'tamu@talaganila.local',
+                    ':hp'     => $noHp,
+                    ':tgl'    => $tanggal,
+                    ':jml'    => $jumlah,
+                    ':hs'     => $hargaSatuan,
+                    ':tot'    => $totalHarga,
+                    ':metode' => $metode,
+                    ':cat'    => $catatan !== '' ? $catatan : null,
+                    ':st'     => $status,
+                ]);
+                setFlash('success', 'Reservasi baru (' . $kode . ') berhasil dicatat ke MySQL.');
+            }
+        }
+
         // Hapus Pemesanan Satuan
         if ($action === 'delete_booking') {
             $id = (int) ($_POST['id'] ?? 0);
@@ -218,6 +301,7 @@ if ($isLoggedIn && $_SERVER['REQUEST_METHOD'] === 'POST' && $dbConnected) {
 // =========================================================================
 $activeTab = (string) ($_GET['tab'] ?? 'paket');
 $editPaket = null;
+$editBooking = null;
 $paketList = [];
 $bookingList = [];
 $ulasanList = [];
@@ -247,6 +331,16 @@ if ($isLoggedIn) {
             foreach ($paketList as $p) {
                 if ((int) $p['id'] === $editId) {
                     $editPaket = $p;
+                    break;
+                }
+            }
+        }
+
+        if (isset($_GET['edit_booking'])) {
+            $editBookId = (int) $_GET['edit_booking'];
+            foreach ($bookingList as $b) {
+                if ((int) $b['id'] === $editBookId) {
+                    $editBooking = $b;
                     break;
                 }
             }
@@ -504,7 +598,7 @@ require __DIR__ . '/includes/header.php';
                                                     : 'Hapus paket ini?';
                                                 ?>
                                                 <a href="admin.php?tab=paket&edit_paket=<?= (int) $p['id'] ?>" class="btn-mini btn-mini-edit">Edit</a>
-                                                <form action="admin.php" method="post" onsubmit="return confirm('<?= e($confirmMsg) ?>');">
+                                                <form action="admin.php" method="post" data-confirm-delete="<?= e($confirmMsg) ?>">
                                                     <input type="hidden" name="csrf_token" value="<?= e($csrf) ?>">
                                                     <input type="hidden" name="action" value="delete_paket">
                                                     <input type="hidden" name="tab" value="paket">
@@ -521,75 +615,160 @@ require __DIR__ . '/includes/header.php';
                 </div>
 
             <?php elseif ($activeTab === 'booking'): ?>
-                <!-- TAB 2: MANAJEMEN RESERVASI -->
-                <section class="admin-panel">
-                    <h2>Data Pemesanan &amp; Reservasi Pengunjung</h2>
-                    <div class="admin-table-wrap">
-                        <table class="admin-table">
-                            <thead>
-                                <tr>
-                                    <th>Kode Booking</th>
-                                    <th>Pemesan</th>
-                                    <th>Paket &amp; Tanggal</th>
-                                    <th>Total</th>
-                                    <th>Status</th>
-                                    <th>Ubah Status</th>
-                                </tr>
-                            </thead>
-                            <tbody>
-                                <?php foreach ($bookingList as $b): ?>
+                <!-- TAB 2: MANAJEMEN RESERVASI (CRUD LENGKAP) -->
+                <div class="admin-split-grid">
+                    <section class="admin-panel">
+                        <h2><?= $editBooking ? 'Edit Reservasi' : 'Catat Reservasi Baru' ?></h2>
+                        <?php if ($editBooking): ?>
+                            <p class="edit-code-note">Kode: <strong><?= e($editBooking['kode_booking']) ?></strong></p>
+                        <?php endif; ?>
+
+                        <form action="admin.php" method="post" class="modern-form">
+                            <input type="hidden" name="csrf_token" value="<?= e($csrf) ?>">
+                            <input type="hidden" name="action" value="save_booking">
+                            <input type="hidden" name="tab" value="booking">
+                            <input type="hidden" name="id" value="<?= (int) ($editBooking['id'] ?? 0) ?>">
+
+                            <div class="form-group">
+                                <label for="bPaket">Paket Wisata</label>
+                                <select id="bPaket" name="paket_id" required>
+                                    <option value="">-- Pilih paket --</option>
+                                    <?php foreach ($paketList as $pk): ?>
+                                        <option value="<?= (int) $pk['id'] ?>" <?= (int) ($editBooking['paket_id'] ?? 0) === (int) $pk['id'] ? 'selected' : '' ?>>
+                                            <?= e($pk['nama_paket']) ?> — <?= formatRupiah((int) $pk['harga']) ?>
+                                        </option>
+                                    <?php endforeach; ?>
+                                </select>
+                            </div>
+
+                            <div class="form-group">
+                                <label for="bNama">Nama Pemesan</label>
+                                <input type="text" id="bNama" name="nama_pemesan" required value="<?= e($editBooking['nama_pemesan'] ?? '') ?>" placeholder="Nama lengkap pengunjung">
+                            </div>
+
+                            <div class="form-grid-2">
+                                <div class="form-group">
+                                    <label for="bHp">Nomor WhatsApp / HP</label>
+                                    <input type="text" id="bHp" name="no_hp" required value="<?= e($editBooking['no_hp'] ?? '') ?>" placeholder="08xxxxxxxxxx">
+                                </div>
+                                <div class="form-group">
+                                    <label for="bEmail">Email</label>
+                                    <input type="email" id="bEmail" name="email" value="<?= e($editBooking['email'] ?? '') ?>" placeholder="email@contoh.com">
+                                </div>
+                            </div>
+
+                            <div class="form-grid-2">
+                                <div class="form-group">
+                                    <label for="bTgl">Tanggal Kunjungan</label>
+                                    <input type="date" id="bTgl" name="tanggal_kunjungan" required value="<?= e($editBooking['tanggal_kunjungan'] ?? date('Y-m-d', strtotime('+1 day'))) ?>">
+                                </div>
+                                <div class="form-group">
+                                    <label for="bJml">Jumlah Unit / Peserta</label>
+                                    <input type="number" id="bJml" name="jumlah_unit" required min="1" max="50" value="<?= (int) ($editBooking['jumlah_unit'] ?? 2) ?>">
+                                </div>
+                            </div>
+
+                            <div class="form-grid-2">
+                                <div class="form-group">
+                                    <label for="bMetode">Metode Pembayaran</label>
+                                    <select id="bMetode" name="metode_bayar">
+                                        <?php foreach (['bayar_di_lokasi', 'qris', 'transfer_bank'] as $mt): ?>
+                                            <option value="<?= $mt ?>" <?= ($editBooking['metode_bayar'] ?? 'bayar_di_lokasi') === $mt ? 'selected' : '' ?>>
+                                                <?= e(metodeBayarLabel($mt)) ?>
+                                            </option>
+                                        <?php endforeach; ?>
+                                    </select>
+                                </div>
+                                <div class="form-group">
+                                    <label for="bStatus">Status Reservasi</label>
+                                    <select id="bStatus" name="status">
+                                        <?php foreach (['pending', 'dikonfirmasi', 'selesai', 'dibatalkan'] as $st): ?>
+                                            <option value="<?= $st ?>" <?= ($editBooking['status'] ?? 'pending') === $st ? 'selected' : '' ?>>
+                                                <?= ucfirst($st) ?>
+                                            </option>
+                                        <?php endforeach; ?>
+                                    </select>
+                                </div>
+                            </div>
+
+                            <div class="form-group">
+                                <label for="bCatatan">Catatan (Opsional)</label>
+                                <textarea id="bCatatan" name="catatan" rows="2" placeholder="Catatan khusus kunjungan atau permintaan peserta"><?= e($editBooking['catatan'] ?? '') ?></textarea>
+                            </div>
+
+                            <div class="admin-form-btns">
+                                <button type="submit" class="btn btn-primary">
+                                    <?= $editBooking ? 'Simpan Perubahan' : 'Simpan Reservasi' ?>
+                                </button>
+                                <?php if ($editBooking): ?>
+                                    <a href="admin.php?tab=booking" class="btn btn-outline-dark">Batal Edit</a>
+                                <?php endif; ?>
+                            </div>
+                        </form>
+                    </section>
+
+                    <section class="admin-panel">
+                        <h2>Data Reservasi (<?= count($bookingList) ?>)</h2>
+                        <div class="admin-table-wrap">
+                            <table class="admin-table">
+                                <thead>
                                     <tr>
-                                        <td>
-                                            <a href="cek_booking.php?kode=<?= urlencode($b['kode_booking']) ?>" class="code-link">
-                                                <?= e($b['kode_booking']) ?>
-                                            </a>
-                                        </td>
-                                        <td>
-                                            <strong><?= e($b['nama_pemesan']) ?></strong>
-                                            <small><?= e($b['no_hp']) ?> &middot; <?= e($b['email']) ?></small>
-                                        </td>
-                                        <td>
-                                            <strong><?= e($b['nama_paket']) ?> (<?= (int) $b['jumlah_unit'] ?>x)</strong>
-                                            <small>Kunjungan: <?= formatTanggalIndo($b['tanggal_kunjungan']) ?></small>
-                                        </td>
-                                        <td>
-                                            <strong><?= formatRupiah((int) $b['total_harga']) ?></strong>
-                                            <small><?= e(metodeBayarLabel($b['metode_bayar'])) ?></small>
-                                        </td>
-                                        <td>
-                                            <span class="status-badge <?= statusBadgeClass($b['status']) ?>">
-                                                <?= e(ucfirst($b['status'])) ?>
-                                            </span>
-                                        </td>
-                                        <td class="action-cell">
-                                            <form action="admin.php" method="post" class="inline-status-form">
-                                                <input type="hidden" name="csrf_token" value="<?= e($csrf) ?>">
-                                                <input type="hidden" name="action" value="update_booking_status">
-                                                <input type="hidden" name="tab" value="booking">
-                                                <input type="hidden" name="id" value="<?= (int) $b['id'] ?>">
-                                                <select name="status" aria-label="Status booking">
-                                                    <?php foreach (['pending', 'dikonfirmasi', 'selesai', 'dibatalkan'] as $st): ?>
-                                                        <option value="<?= $st ?>" <?= $b['status'] === $st ? 'selected' : '' ?>>
-                                                            <?= ucfirst($st) ?>
-                                                        </option>
-                                                    <?php endforeach; ?>
-                                                </select>
-                                                <button type="submit" class="btn-mini btn-mini-edit">Simpan</button>
-                                            </form>
-                                            <form action="admin.php" method="post" onsubmit="return confirm('Hapus data pemesanan ini?');">
-                                                <input type="hidden" name="csrf_token" value="<?= e($csrf) ?>">
-                                                <input type="hidden" name="action" value="delete_booking">
-                                                <input type="hidden" name="tab" value="booking">
-                                                <input type="hidden" name="id" value="<?= (int) $b['id'] ?>">
-                                                <button type="submit" class="btn-mini btn-mini-del">Hapus</button>
-                                            </form>
-                                        </td>
+                                        <th>Kode &amp; Pemesan</th>
+                                        <th>Paket &amp; Tanggal</th>
+                                        <th>Total &amp; Status</th>
+                                        <th>Aksi</th>
                                     </tr>
-                                <?php endforeach; ?>
-                            </tbody>
-                        </table>
-                    </div>
-                </section>
+                                </thead>
+                                <tbody>
+                                    <?php foreach ($bookingList as $b): ?>
+                                        <tr>
+                                            <td>
+                                                <a href="cek_booking.php?kode=<?= urlencode($b['kode_booking']) ?>" class="code-link">
+                                                    <?= e($b['kode_booking']) ?>
+                                                </a>
+                                                <strong><?= e($b['nama_pemesan']) ?></strong>
+                                                <small><?= e($b['no_hp']) ?></small>
+                                            </td>
+                                            <td>
+                                                <strong><?= e($b['nama_paket']) ?> (<?= (int) $b['jumlah_unit'] ?>x)</strong>
+                                                <small><?= formatTanggalIndo($b['tanggal_kunjungan']) ?></small>
+                                                <small><?= e(metodeBayarLabel($b['metode_bayar'])) ?></small>
+                                            </td>
+                                            <td>
+                                                <strong><?= formatRupiah((int) $b['total_harga']) ?></strong>
+                                                <form action="admin.php" method="post" class="inline-status-form mt-6">
+                                                    <input type="hidden" name="csrf_token" value="<?= e($csrf) ?>">
+                                                    <input type="hidden" name="action" value="update_booking_status">
+                                                    <input type="hidden" name="tab" value="booking">
+                                                    <input type="hidden" name="id" value="<?= (int) $b['id'] ?>">
+                                                    <select name="status" aria-label="Status booking" onchange="this.form.submit()">
+                                                        <?php foreach (['pending', 'dikonfirmasi', 'selesai', 'dibatalkan'] as $st): ?>
+                                                            <option value="<?= $st ?>" <?= $b['status'] === $st ? 'selected' : '' ?>>
+                                                                <?= ucfirst($st) ?>
+                                                            </option>
+                                                        <?php endforeach; ?>
+                                                    </select>
+                                                </form>
+                                            </td>
+                                            <td>
+                                                <div class="action-col">
+                                                    <a href="admin.php?tab=booking&edit_booking=<?= (int) $b['id'] ?>" class="btn-mini btn-mini-edit">Edit</a>
+                                                    <form action="admin.php" method="post" data-confirm-delete="Hapus reservasi <?= e($b['kode_booking']) ?> (<?= e($b['nama_pemesan']) ?>) secara permanen dari database?">
+                                                        <input type="hidden" name="csrf_token" value="<?= e($csrf) ?>">
+                                                        <input type="hidden" name="action" value="delete_booking">
+                                                        <input type="hidden" name="tab" value="booking">
+                                                        <input type="hidden" name="id" value="<?= (int) $b['id'] ?>">
+                                                        <button type="submit" class="btn-mini btn-mini-del">Hapus</button>
+                                                    </form>
+                                                </div>
+                                            </td>
+                                        </tr>
+                                    <?php endforeach; ?>
+                                </tbody>
+                            </table>
+                        </div>
+                    </section>
+                </div>
 
             <?php else: ?>
                 <!-- TAB 3: MODERASI ULASAN -->
@@ -615,7 +794,7 @@ require __DIR__ . '/includes/header.php';
                                         <td><?= renderStars((int) $u['rating']) ?></td>
                                         <td><?= e($u['komentar']) ?></td>
                                         <td>
-                                            <form action="admin.php" method="post" onsubmit="return confirm('Hapus ulasan ini?');">
+                                            <form action="admin.php" method="post" data-confirm-delete="Hapus ulasan dari <?= e($u['nama_pengunjung']) ?> secara permanen?">
                                                 <input type="hidden" name="csrf_token" value="<?= e($csrf) ?>">
                                                 <input type="hidden" name="action" value="delete_ulasan">
                                                 <input type="hidden" name="tab" value="ulasan">
@@ -633,5 +812,17 @@ require __DIR__ . '/includes/header.php';
         <?php endif; ?>
     </div>
 </main>
+
+<!-- Pop-up Konfirmasi Penghapusan Modern (<dialog>) -->
+<dialog class="modern-dialog confirm-dialog" id="confirmDeleteDialog" aria-labelledby="confirmDeleteTitle">
+    <div class="dialog-shell confirm-shell">
+        <h3 id="confirmDeleteTitle">Konfirmasi Penghapusan</h3>
+        <p id="confirmDeleteMessage" class="confirm-msg">Apakah Anda yakin ingin menghapus data ini secara permanen?</p>
+        <div class="dialog-actions">
+            <button type="button" class="btn btn-outline-dark btn-sm" id="confirmDeleteCancel">Batal</button>
+            <button type="button" class="btn btn-danger-solid btn-sm" id="confirmDeleteOk">Ya, Hapus Data</button>
+        </div>
+    </div>
+</dialog>
 
 <?php require __DIR__ . '/includes/footer.php'; ?>

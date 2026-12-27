@@ -11,6 +11,7 @@
 - **Website Online (HTTPS):** https://talaga-nila.42web.io/
 - **Cek Booking & E-Ticket:** https://talaga-nila.42web.io/cek_booking.php?kode=TGN-20261228-A1B2
 - **Dashboard Admin CRUD:** https://talaga-nila.42web.io/admin.php
+- **Dokumentasi Capstone (PDF 2 Halaman):** `DOKUMENTASI_CAPSTONE.pdf` (tersedia langsung di folder ini)
 - **Dokumentasi Word Lengkap (+ Screenshot VS Code macOS):** `Dokumentasi_Website_Talaga_Nila_PHP.docx` (tersedia langsung di folder ini)
 
 ## Ringkasan Fitur
@@ -37,6 +38,7 @@
 tugas_akhir_capstone/
 ├── .htaccess
 ├── .gitignore
+├── DOKUMENTASI_CAPSTONE.pdf
 ├── Dokumentasi_Website_Talaga_Nila_PHP.docx
 ├── Jalankan-PHP-Lokal.bat
 ├── Salin-Ke-XAMPP.bat
